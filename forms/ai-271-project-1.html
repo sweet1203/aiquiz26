@@ -294,9 +294,19 @@
       if (!list.length) { foldSt(box, '사진 파일이 없어요. 바탕 화면의 학번이름_수행2 폴더를 골랐는지 확인해요.', 'bad'); return; }
       var top = (list[0].webkitRelativePath || '').normalize('NFC').split('/')[0] || '';
       var rel = function (f) { var p = (f.webkitRelativePath || f.name).normalize('NFC').split('/'); return p.length > 1 ? p.slice(1).join('/') : p[0]; };
-      var counts = {}, order = [];
-      list.forEach(function (f) { var p = rel(f).split('/'), d = p.length > 1 ? p[0] : '(폴더 밖)'; if (!(d in counts)) { counts[d] = 0; order.push(d); } counts[d]++; });
+      /* 드라이브에 둘 경로: 클래스 폴더 하나만 골라 올렸으면(사진이 고른 폴더 바로 안에 있으면) 고른 폴더 이름을 클래스 폴더로 남긴다 — 다른 클래스의 같은 파일 이름(1.jpeg 등)끼리 덮어쓰지 않게 */
+      var dest = function (f) { var p = (f.webkitRelativePath || f.name).normalize('NFC').split('/'); return p.length > 2 ? p.slice(1).join('/') : p.join('/'); };
+      var counts = {}, order = [], tmin = {}, tmax = {};
+      list.forEach(function (f) {
+        var p = rel(f).split('/'), d = p.length > 1 ? p[0] : '(폴더 밖)'; if (!(d in counts)) { counts[d] = 0; order.push(d); } counts[d]++;
+        var t = f.lastModified || 0; if (t) { if (!tmin[d] || t < tmin[d]) tmin[d] = t; if (!tmax[d] || t > tmax[d]) tmax[d] = t; }
+      });
       var summary = order.map(function (d) { return d + ' ' + counts[d]; }).join(' · ');
+      /* 학생 노트북의 파일 시각(마지막 수정 = 보통 내려받은 시각) — 클래스 폴더별 범위를 기록 시트에만 남긴다 */
+      var two = function (n) { return (n < 10 ? '0' : '') + n; };
+      var fmt = function (t) { var x = new Date(t); return (x.getMonth() + 1) + '/' + x.getDate() + ' ' + two(x.getHours()) + ':' + two(x.getMinutes()); };
+      var span = function (a, b) { var A = fmt(a), B = fmt(b); return A === B ? A : (A.split(' ')[0] === B.split(' ')[0] ? A + '~' + B.split(' ')[1] : A + '~' + B); };
+      var times = order.filter(function (d) { return tmin[d]; }).map(function (d) { return d + ' ' + span(tmin[d], tmax[d]); }).join(' · ');
       var warn = top && top.indexOf(who.no) < 0 ? '\n⚠️ 고른 폴더 이름(' + top + ')에 내 학번이 없어요. 학번이름_수행2 폴더가 맞는지 확인해요.' : '';
       box.querySelector('.pf-sum').textContent = '고른 폴더: ' + (top || '-') + ' — ' + summary + (picked.length > list.length ? ' (사진이 아닌 파일 ' + (picked.length - list.length) + '개는 뺌)' : '');
       var btn = box.querySelector('.pf-btn'); btn.classList.add('busy');
@@ -306,14 +316,14 @@
       function worker() {
         if (i >= list.length) return Promise.resolve();
         var f = list[i++];
-        return readData(f).then(function (data) { return sendPhoto(who, rel(f), data); })
+        return readData(f).then(function (data) { return sendPhoto(who, dest(f), data); })
           .then(function () { done++; }, function (e) { fail.push(rel(f)); lastErr = why(e && e.message); })
           .then(function () { foldSt(box, '올리는 중… ' + (done + fail.length) + ' / ' + list.length + '장' + warn); return worker(); });
       }
       Promise.all([worker(), worker()]).then(function () {
         btn.classList.remove('busy');
         if (fail.length) { foldSt(box, '⚠️ ' + list.length + '장 중 ' + fail.length + '장을 못 올렸어요. ' + (lastErr ? '(' + lastErr + ') ' : '') + '폴더를 다시 골라 주세요.\n(' + fail.slice(0, 5).join(', ') + (fail.length > 5 ? ' …' : '') + ')', 'bad'); return; }
-        return fetch(CAP_URL, { method: 'POST', body: JSON.stringify({ kind: 'photodone', form: ID, cls: who.cls, no: who.no, name: who.nm, summary: top + ' — ' + summary, count: list.length }) })
+        return fetch(CAP_URL, { method: 'POST', body: JSON.stringify({ kind: 'photodone', form: ID, cls: who.cls, no: who.no, name: who.nm, summary: top + ' — ' + summary + (times ? ' | 파일 시각 ' + times : ''), count: list.length }) })
           .then(function (r) { return r.json(); }).catch(function () { return {}; })
           .then(function (j) {
             var at = (j && j.at) || new Date().toLocaleTimeString('ko-KR');
