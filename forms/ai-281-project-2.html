@@ -71,7 +71,7 @@
     <section class="card">
       <p class="eyebrow">인공지능 기초 · 2차 수행평가 활동지(제출 폼)</p>
       <h1>인공지능 프로젝트 ② 원인 · 개선 방향 · 사회적 영향</h1>
-      <p class="lead">활동지 ①-1 · ①-2(같은 노트북에서 학번을 넣으면 내 답과 붙인 캡처가 다시 보여요)와 내 ML4Kids 프로젝트만 보면서 직접 써요. 활동지 ①-2를 아직 못 냈으면 ①-2부터 내고 이 폼을 써요. 생성형 AI와 다른 사이트는 모두 닫아요.</p>
+      <p class="lead">학번을 쓰면 내 활동지 ①-1 · ①-2 답과 캡처가 이 화면에 함께 나와요(같은 노트북). 그것만 보면서 직접 써요. 이 창을 벗어나면(다른 탭 · 다른 프로그램) 횟수와 시간이 기록돼요. 활동지 ①-2를 아직 못 냈으면 ①-2부터 내고 이 폼을 열어요.</p>
       <form id="f" method="post" action="https://script.google.com/macros/s/AKfycbyXgCq6W2zzT7fxPiblqG6wA-e3CpCgztuRKrIQkExMn6oQJ9oxd-U--dVB-5H3_fZF/exec" target="sink" novalidate>
         <input type="hidden" name="course" value="인공지능 기초">
         <input type="hidden" name="subunitId" value="ai-281-project-2">
@@ -294,9 +294,19 @@
       if (!list.length) { foldSt(box, '사진 파일이 없어요. 바탕 화면의 학번이름_수행2 폴더를 골랐는지 확인해요.', 'bad'); return; }
       var top = (list[0].webkitRelativePath || '').normalize('NFC').split('/')[0] || '';
       var rel = function (f) { var p = (f.webkitRelativePath || f.name).normalize('NFC').split('/'); return p.length > 1 ? p.slice(1).join('/') : p[0]; };
-      var counts = {}, order = [];
-      list.forEach(function (f) { var p = rel(f).split('/'), d = p.length > 1 ? p[0] : '(폴더 밖)'; if (!(d in counts)) { counts[d] = 0; order.push(d); } counts[d]++; });
+      /* 드라이브에 둘 경로: 클래스 폴더 하나만 골라 올렸으면(사진이 고른 폴더 바로 안에 있으면) 고른 폴더 이름을 클래스 폴더로 남긴다 — 다른 클래스의 같은 파일 이름(1.jpeg 등)끼리 덮어쓰지 않게 */
+      var dest = function (f) { var p = (f.webkitRelativePath || f.name).normalize('NFC').split('/'); return p.length > 2 ? p.slice(1).join('/') : p.join('/'); };
+      var counts = {}, order = [], tmin = {}, tmax = {};
+      list.forEach(function (f) {
+        var p = rel(f).split('/'), d = p.length > 1 ? p[0] : '(폴더 밖)'; if (!(d in counts)) { counts[d] = 0; order.push(d); } counts[d]++;
+        var t = f.lastModified || 0; if (t) { if (!tmin[d] || t < tmin[d]) tmin[d] = t; if (!tmax[d] || t > tmax[d]) tmax[d] = t; }
+      });
       var summary = order.map(function (d) { return d + ' ' + counts[d]; }).join(' · ');
+      /* 학생 노트북의 파일 시각(마지막 수정 = 보통 내려받은 시각) — 클래스 폴더별 범위를 기록 시트에만 남긴다 */
+      var two = function (n) { return (n < 10 ? '0' : '') + n; };
+      var fmt = function (t) { var x = new Date(t); return (x.getMonth() + 1) + '/' + x.getDate() + ' ' + two(x.getHours()) + ':' + two(x.getMinutes()); };
+      var span = function (a, b) { var A = fmt(a), B = fmt(b); return A === B ? A : (A.split(' ')[0] === B.split(' ')[0] ? A + '~' + B.split(' ')[1] : A + '~' + B); };
+      var times = order.filter(function (d) { return tmin[d]; }).map(function (d) { return d + ' ' + span(tmin[d], tmax[d]); }).join(' · ');
       var warn = top && top.indexOf(who.no) < 0 ? '\n⚠️ 고른 폴더 이름(' + top + ')에 내 학번이 없어요. 학번이름_수행2 폴더가 맞는지 확인해요.' : '';
       box.querySelector('.pf-sum').textContent = '고른 폴더: ' + (top || '-') + ' — ' + summary + (picked.length > list.length ? ' (사진이 아닌 파일 ' + (picked.length - list.length) + '개는 뺌)' : '');
       var btn = box.querySelector('.pf-btn'); btn.classList.add('busy');
@@ -306,14 +316,14 @@
       function worker() {
         if (i >= list.length) return Promise.resolve();
         var f = list[i++];
-        return readData(f).then(function (data) { return sendPhoto(who, rel(f), data); })
+        return readData(f).then(function (data) { return sendPhoto(who, dest(f), data); })
           .then(function () { done++; }, function (e) { fail.push(rel(f)); lastErr = why(e && e.message); })
           .then(function () { foldSt(box, '올리는 중… ' + (done + fail.length) + ' / ' + list.length + '장' + warn); return worker(); });
       }
       Promise.all([worker(), worker()]).then(function () {
         btn.classList.remove('busy');
         if (fail.length) { foldSt(box, '⚠️ ' + list.length + '장 중 ' + fail.length + '장을 못 올렸어요. ' + (lastErr ? '(' + lastErr + ') ' : '') + '폴더를 다시 골라 주세요.\n(' + fail.slice(0, 5).join(', ') + (fail.length > 5 ? ' …' : '') + ')', 'bad'); return; }
-        return fetch(CAP_URL, { method: 'POST', body: JSON.stringify({ kind: 'photodone', form: ID, cls: who.cls, no: who.no, name: who.nm, summary: top + ' — ' + summary, count: list.length }) })
+        return fetch(CAP_URL, { method: 'POST', body: JSON.stringify({ kind: 'photodone', form: ID, cls: who.cls, no: who.no, name: who.nm, summary: top + ' — ' + summary + (times ? ' | 파일 시각 ' + times : ''), count: list.length }) })
           .then(function (r) { return r.json(); }).catch(function () { return {}; })
           .then(function (j) {
             var at = (j && j.at) || new Date().toLocaleTimeString('ko-KR');
@@ -399,6 +409,153 @@
         if ((e.ctrlKey || e.metaKey) && k === 'a' && !inField(e)) { e.preventDefault(); }
       }, true);
     })();
+  </script>
+  <!-- 활동지 ② 전용 (make_forms.py가 ai-281에만 끼워 넣음, 2026-12-01)
+       1) 나눠 보기: 같은 노트북에 저장된 내 활동지 ①-1 · ①-2 답 · 캡처를 읽기 전용으로 옆에 보여 줌 (다른 탭을 열 필요가 없게)
+       2) 창 벗어남 기록: 이 창(탭)을 벗어난 횟수 · 시간을 제출할 때 함께 보냄 (3번 답 끝 + 사용자환경 칸). 수집기는 그대로. -->
+  <style>
+    #spbar, .pane { display:none; }
+    body.sp { height:100vh; overflow:hidden; }
+    body.sp #spbar { display:flex; align-items:center; gap:8px; height:42px; padding:0 12px; background:#172033; color:#fff; font-size:.9rem; white-space:nowrap; }
+    #spbar .t { font-weight:800; margin-right:2px; }
+    #spbar button { width:auto; margin:0; padding:5px 12px; border-radius:999px; background:#33415c; font-size:.84rem; font-weight:700; }
+    #spbar button.on { background:#f2a516; color:#172033; }
+    #spbar .aw { margin-left:auto; color:#fde68a; font-weight:700; overflow:hidden; text-overflow:ellipsis; }
+    #spbar .aw.hit { color:#fca5a5; }
+    body.sp #spwrap { display:grid; gap:8px; padding:8px; height:calc(100vh - 42px); }
+    body.sp.l1 #spwrap { grid-template:"a f" 1fr "b f" 1fr / 1fr 1.15fr; }
+    body.sp.l2 #spwrap { grid-template:"a b" 43% "f f" 1fr / 1fr 1fr; }
+    body.sp.l3 #spwrap { grid-template:"f" 1fr / 1fr; }
+    body.sp .pane { display:flex; flex-direction:column; min-width:0; min-height:0; background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+    body.sp.l3 .pane { display:none; }
+    #pa { grid-area:a; } #pb { grid-area:b; }
+    body.sp.xa #pb, body.sp.xb #pa { display:none; }
+    body.sp.l1.xa #pa, body.sp.l1.xb #pb { grid-area:1 / 1 / 3 / 2; }
+    body.sp.l2.xa #pa, body.sp.l2.xb #pb { grid-area:1 / 1 / 2 / 3; }
+    .pane header { display:flex; align-items:center; gap:8px; padding:6px 12px; background:#eef2f8; border-bottom:1px solid var(--line); font-weight:800; font-size:.92rem; }
+    .pane header span { color:var(--muted); font-weight:500; font-size:.82rem; }
+    .pane header button { width:auto; margin:0 0 0 auto; padding:2px 10px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:.8rem; font-weight:700; }
+    .pane iframe { flex:1; width:100%; min-height:0; border:0; }
+    .pane .empty { flex:1; display:grid; place-items:center; padding:16px; text-align:center; color:var(--muted); font-size:.92rem; white-space:pre-line; }
+    body.sp main { grid-area:f; width:auto; margin:0; min-width:0; min-height:0; overflow:auto; border-radius:14px; }
+    body.sp .card { border-radius:14px; box-shadow:none; padding:18px; }
+    body.sp h1 { font-size:1.3rem; }
+    body.sp .eyebrow, body.sp form > .hint { display:none; }
+    body.sp .lead { font-size:.86rem; margin:6px 0 4px; }
+    body.sp .row label { margin-top:8px; }
+  </style>
+  <script>
+  (function () {
+    var FORM_ID = 'ai-281-project-2';
+    var PREV = [['a', '①-1', '계획 · 사진 모으기', 'ai-271-project-1'], ['b', '①-2', '학습 · 테스트 · 정확도', 'ai-272-project-1-2']];
+    var sidEl = document.getElementById('studentNo'), form = document.getElementById('f'), main = document.querySelector('main'), toast = document.getElementById('toast');
+    function sid() { var s = (sidEl.value || '').trim(); return /^\d{5}$/.test(s) ? s : null; }
+    function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function mk(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; }
+
+    /* ---------- 1) 나눠 보기 ---------- */
+    var bar = mk('div'); bar.id = 'spbar';
+    var wrap = mk('div'); wrap.id = 'spwrap';
+    bar.appendChild(mk('span', 't', '화면 나누기'));
+    var LAYOUTS = [['l1', '왼쪽 ①-1 · ①-2 / 오른쪽 ②'], ['l2', '위 ①-1 · ①-2 / 아래 ②'], ['l3', '② 만 크게']];
+    var btns = LAYOUTS.map(function (l) { var b = mk('button', '', l[1]); b.type = 'button'; b.addEventListener('click', function () { setLayout(l[0]); }); bar.appendChild(b); return b; });
+    var awBox = mk('span', 'aw', '⚠️ 이 창을 벗어나면 횟수 · 시간이 기록돼요'); bar.appendChild(awBox);
+    var panes = PREV.map(function (p) {
+      var pane = mk('section', 'pane'); pane.id = 'p' + p[0];
+      var h = mk('header'); h.appendChild(document.createTextNode('내 활동지 ' + p[1] + ' ')); h.appendChild(mk('span', '', p[2] + ' · 보기만 돼요'));
+      var x = mk('button', '', '넓게'); x.type = 'button';
+      x.addEventListener('click', function () { var c = 'x' + p[0], on = document.body.classList.contains(c); document.body.classList.remove('xa', 'xb'); if (!on) document.body.classList.add(c); marks(); });
+      h.appendChild(x); pane.appendChild(h);
+      pane.appendChild(mk('div', 'empty', '맨 위에 학번을 쓰면\n내 활동지 ' + p[1] + ' 답이 여기에 나와요.'));
+      wrap.appendChild(pane);
+      return { p: p, el: pane, x: x };
+    });
+    document.body.insertBefore(bar, main); document.body.insertBefore(wrap, main); wrap.appendChild(main);
+    function marks() { panes.forEach(function (o) { o.x.textContent = document.body.classList.contains('x' + o.p[0]) ? '나란히' : '넓게'; }); }
+    var layout = ls('ai2-split-layout'); if (!/^l[123]$/.test(layout || '')) layout = 'l1';
+    function setLayout(l) { layout = l; try { localStorage.setItem('ai2-split-layout', l); } catch (e) {} fit(); }
+    function fit() {
+      var c = document.body.classList, wide = window.innerWidth >= 1000;
+      c.remove('l1', 'l2', 'l3'); c.toggle('sp', wide); if (wide) c.add(layout); else c.remove('xa', 'xb');
+      btns.forEach(function (b, i) { b.className = LAYOUTS[i][0] === layout ? 'on' : ''; });
+    }
+    window.addEventListener('resize', fit); fit();
+
+    var FRAME_CSS = 'body{background:#fff!important;zoom:.84}main{width:auto!important;margin:4px 10px!important}.card{border:0!important;box-shadow:none!important;padding:4px!important}' +
+      '.eyebrow,.lead,.row,.hint,.note,button,#toast,.cap-drop,.cap-file,.pf-btn,.cnt{display:none!important}h1{font-size:1.05rem!important}.qb{margin-top:10px!important;padding:10px 12px!important}' +
+      'input,textarea,select,.cap,.pfold{pointer-events:none}textarea{resize:none;overflow:hidden;min-height:0}select{-webkit-appearance:none;appearance:none}.tb{min-width:0}';
+    function lock(fr, s) {
+      var d, w; try { d = fr.contentDocument; w = fr.contentWindow; } catch (e) { return; }
+      var inp = d && d.getElementById('studentNo'); if (!inp) return;
+      var st = d.createElement('style'); st.textContent = FRAME_CSS; d.head.appendChild(st);
+      d.addEventListener('submit', function (e) { e.preventDefault(); e.stopImmediatePropagation(); }, true);
+      inp.value = s; inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+      Array.prototype.forEach.call(d.querySelectorAll('input,textarea,select,button'), function (el) {
+        if (el.type === 'hidden') return;
+        if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && (!el.type || el.type === 'text'))) el.readOnly = true; else el.disabled = true;
+        el.tabIndex = -1;
+      });
+      Array.prototype.forEach.call(d.querySelectorAll('.cap'), function (el) { el.removeAttribute('tabindex'); });
+      Array.prototype.forEach.call(d.querySelectorAll('table.tb tr'), function (tr, i) {
+        var f = tr.querySelectorAll('input,select'); if (!f.length) return;
+        if (!Array.prototype.some.call(f, function (x) { return x.tagName !== 'SELECT' ? x.value.trim() : x.value; })) tr.style.display = 'none';
+      });
+      setTimeout(function () { Array.prototype.forEach.call(d.querySelectorAll('textarea'), function (t) { if (!t.value.trim()) t.placeholder = '(안 씀)'; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; }); }, 60);
+    }
+    var shown = null;
+    function showPrev() {
+      var s = sid(); if (!s || s === shown) return; shown = s;
+      panes.forEach(function (o) {
+        var k = 'ai2-' + o.p[3] + '-' + s, has = ls(k) || ls(k + '-caps') || ls(k + '-photos');
+        while (o.el.children.length > 1) o.el.removeChild(o.el.lastChild);
+        if (!has) { o.el.appendChild(mk('div', 'empty', '이 노트북에는 학번 ' + s + '의 활동지 ' + o.p[1] + ' 답이 저장되어 있지 않아요.\n학번을 다시 확인하고, 맞다면 손을 들어요.')); return; }
+        var fr = mk('iframe'); fr.title = '내 활동지 ' + o.p[1]; fr.addEventListener('load', function () { lock(fr, s); }); fr.src = o.p[3] + '.html';
+        o.el.appendChild(fr);
+      });
+    }
+    sidEl.addEventListener('input', showPrev); showPrev();
+
+    /* ---------- 2) 창 벗어남 기록 ---------- */
+    var AW = null, akey = null, since = null;
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    function dur(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + '초' : Math.floor(s / 60) + '분 ' + (s % 60) + '초'; }
+    function keep() { if (akey) { try { localStorage.setItem(akey, JSON.stringify(AW)); } catch (e) {} } }
+    function summary() {
+      if (!AW) return '창 벗어남 기록 없음 (학번을 쓰기 전)';
+      return '창 벗어남 ' + AW.n + '회 · 합계 ' + dur(AW.total) + ' · 가장 길게 ' + dur(AW.max) + ' · 다시 연 횟수 ' + Math.max(0, AW.loads - 1) +
+        (AW.log.length ? ' (' + AW.log.map(function (x) { return x[0] + ' ' + x[1] + '초'; }).join(', ') + (AW.n > AW.log.length ? ' …' : '') + ')' : '');
+    }
+    function paint() { if (AW && AW.n) { awBox.textContent = '⚠️ 창 벗어남 ' + AW.n + '회 · ' + dur(AW.total) + ' — 기록돼요'; awBox.className = 'aw hit'; } }
+    function begin() {
+      var s = sid(); if (!s) return; var k = 'ai2-' + FORM_ID + '-' + s + '-away'; if (k === akey) return;
+      akey = k; AW = null; try { AW = JSON.parse(ls(k) || 'null'); } catch (e) {}
+      if (!AW || typeof AW.n !== 'number') AW = { n: 0, total: 0, max: 0, loads: 0, log: [] };
+      AW.loads++; since = null; keep(); paint();
+    }
+    function tick() {
+      if (!akey) return;
+      var on = document.hasFocus() && !document.hidden, now = Date.now();
+      if (!on) { if (since == null) since = now; return; }
+      if (since == null) return;
+      var ms = now - since, t = new Date(since); since = null;
+      if (ms < 2000) return;
+      AW.n++; AW.total += ms; if (ms > AW.max) AW.max = ms;
+      if (AW.log.length < 30) AW.log.push([two(t.getHours()) + ':' + two(t.getMinutes()) + ':' + two(t.getSeconds()), Math.round(ms / 1000)]);
+      keep(); paint();
+      var m = '이 창을 벗어났다가 돌아왔어요 (' + dur(ms) + '). 횟수와 시간이 기록돼요.';
+      toast.textContent = m; toast.className = 'toast'; setTimeout(function () { if (toast.textContent === m) toast.textContent = ''; }, 4000);
+    }
+    sidEl.addEventListener('input', begin); begin();
+    setInterval(tick, 500);
+    document.addEventListener('visibilitychange', tick); window.addEventListener('blur', function () { setTimeout(tick, 0); }); window.addEventListener('focus', tick);
+    var send = HTMLFormElement.prototype.submit;
+    form.submit = function () {
+      var s = summary(), ua = document.getElementById('userAgent'), a3 = document.getElementById('answer3');
+      if (ua) ua.value = ua.value + ' | ' + s;
+      if (a3) a3.value = a3.value + '\n\n■ [자동 기록] 이 창을 벗어난 횟수 · 시간\n' + s;
+      send.call(form);
+    };
+  })();
   </script>
 </body>
 </html>
