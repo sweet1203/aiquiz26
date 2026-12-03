@@ -71,7 +71,7 @@
     <section class="card">
       <p class="eyebrow">인공지능 기초 · 2차 수행평가 활동지(제출 폼)</p>
       <h1>인공지능 프로젝트 ② 원인 · 개선 방향 · 사회적 영향</h1>
-      <p class="lead">학번을 쓰면 내 활동지 ①-1 · ①-2 답과 캡처가 이 화면에 함께 나와요(같은 노트북). 그것만 보면서 직접 써요. 이 창을 벗어나면(다른 탭 · 다른 프로그램) 횟수와 시간이 기록돼요. 활동지 ①-2를 아직 못 냈으면 ①-2부터 내고 이 폼을 열어요.</p>
+      <p class="lead">내 활동지 ①-1 · ①-2 답과 캡처가 이 화면에 함께 나와요. 그것만 보면서 직접 써요. 전체 화면에서 쓰고, 이 창을 벗어나면(다른 탭 · 다른 프로그램 · 전체 화면 끄기) 횟수와 시간이 기록돼요.</p>
       <form id="f" method="post" action="https://script.google.com/macros/s/AKfycbyXgCq6W2zzT7fxPiblqG6wA-e3CpCgztuRKrIQkExMn6oQJ9oxd-U--dVB-5H3_fZF/exec" target="sink" novalidate>
         <input type="hidden" name="course" value="인공지능 기초">
         <input type="hidden" name="subunitId" value="ai-281-project-2">
@@ -412,7 +412,10 @@
   </script>
   <!-- 활동지 ② 전용 (make_forms.py가 ai-281에만 끼워 넣음, 2026-12-01)
        1) 나눠 보기: 같은 노트북에 저장된 내 활동지 ①-1 · ①-2 답 · 캡처를 읽기 전용으로 옆에 보여 줌 (다른 탭을 열 필요가 없게)
-       2) 창 벗어남 기록: 이 창(탭)을 벗어난 횟수 · 시간을 제출할 때 함께 보냄 (3번 답 끝 + 사용자환경 칸). 수집기는 그대로. -->
+       2) 창 벗어남 기록: 이 창(탭)을 벗어난 횟수 · 시간을 제출할 때 함께 보냄 (3번 답 끝 + 사용자환경 칸). 수집기는 그대로.
+       3) 단계 화면 (2026-12-03): 반 · 학번 · 이름 → 1단계 ①-1 확인 · 제출 완료 → 2단계 ①-2 확인 · 제출 완료 → 3단계 활동지 ②.
+          1 · 2단계에서는 ①-1 · ①-2를 고칠 수 있고, 「제출 완료」를 누르면 그 내용이 제출되고 잠긴다(이 노트북의 ai2-flow-학번).
+          3단계는 전체 화면에서만 쓸 수 있고, 창을 벗어나면 화면이 가려지고 기록된다. -->
   <style>
     #spbar, .pane { display:none; }
     body.sp { height:100vh; overflow:hidden; }
@@ -443,11 +446,37 @@
     body.sp .eyebrow, body.sp form > .hint { display:none; }
     body.sp .lead { font-size:.86rem; margin:6px 0 4px; }
     body.sp .row label { margin-top:8px; }
+    /* 단계 화면 */
+    #spstep { display:none; align-items:center; gap:8px; flex:1; min-width:0; }
+    body.s1 #spstep, body.s2 #spstep { display:flex; }
+    body.s1 #spbar > .t, body.s1 #spbar > button, body.s1 #spbar > .aw, body.s2 #spbar > .t, body.s2 #spbar > button, body.s2 #spbar > .aw { display:none; }
+    #spstep .chip { padding:3px 10px; border-radius:999px; background:#33415c; color:#cbd5e1; font-size:.8rem; font-weight:700; }
+    #spstep .chip.now { background:#f2a516; color:#172033; }
+    #spstep .chip.ok { background:#1f7a4d; color:#fff; }
+    #spstep .msg { margin-left:8px; color:#fde68a; font-weight:700; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0; }
+    #spstep button { width:auto; margin:0; padding:6px 14px; border-radius:999px; background:#f2a516; color:#172033; font-size:.86rem; font-weight:800; }
+    #spstep button.sub { background:#33415c; color:#fff; }
+    #spstep button:disabled { opacity:.6; }
+    body.sp.s1 #spwrap, body.sp.s2 #spwrap { grid-template:"a" 1fr / 1fr; }
+    body.sp.s1 #pb, body.sp.s2 #pa, body.sp.s1 main, body.sp.s2 main, body.s0 #spbar, body.s0 #spwrap { display:none; }
+    body.sp.s2 #pb { grid-area:a; }
+    body.s1 .pane header button, body.s2 .pane header button { display:none; }
+    body.flow .card > form > .row { pointer-events:none; opacity:.75; }
+    #flowstart, #fsg { position:fixed; inset:0; z-index:9000; display:none; place-items:center; padding:16px; background:#f5f7fb; overflow:auto; }
+    body.s0 #flowstart, #fsg.on { display:grid; }
+    #flowstart .fc, #fsg .fc { width:min(560px,100%); background:#fff; border:1px solid var(--line); border-radius:24px; box-shadow:0 20px 60px rgba(31,41,55,.12); padding:30px; }
+    #flowstart h1, #fsg h1 { margin:0 0 6px; font-size:1.5rem; }
+    #flowstart p, #fsg p { margin:6px 0 0; color:var(--muted); }
+    #flowstart ol { margin:12px 0 4px; padding-left:20px; color:var(--ink); }
+    #flowstart .err { color:var(--warn); font-weight:700; min-height:1.4em; }
+    #fsg { z-index:9500; }
+    #fsg h1 { color:var(--warn); }
+    #fsg.first h1 { color:var(--ink); }
   </style>
   <script>
   (function () {
     var FORM_ID = 'ai-281-project-2';
-    var PREV = [['a', '①-1', '계획 · 사진 모으기', 'ai-271-project-1'], ['b', '①-2', '학습 · 테스트 · 정확도', 'ai-272-project-1-2']];
+    var PREV = [['a', '①-1', '계획 · 사진 모으기', 'ai-271-project-1', '을', '은'], ['b', '①-2', '학습 · 테스트 · 정확도', 'ai-272-project-1-2', '를', '는']];
     var sidEl = document.getElementById('studentNo'), form = document.getElementById('f'), main = document.querySelector('main'), toast = document.getElementById('toast');
     function sid() { var s = (sidEl.value || '').trim(); return /^\d{5}$/.test(s) ? s : null; }
     function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -460,25 +489,33 @@
     var LAYOUTS = [['l1', '왼쪽 ①-1 · ①-2 / 오른쪽 ②'], ['l2', '위 ①-1 · ①-2 / 아래 ②'], ['l3', '② 만 크게']];
     var btns = LAYOUTS.map(function (l) { var b = mk('button', '', l[1]); b.type = 'button'; b.addEventListener('click', function () { setLayout(l[0]); }); bar.appendChild(b); return b; });
     var awBox = mk('span', 'aw', '⚠️ 이 창을 벗어나면 횟수 · 시간이 기록돼요'); bar.appendChild(awBox);
+    var step = mk('div'); step.id = 'spstep';
+    var chips = ['1 활동지 ①-1', '2 활동지 ①-2', '3 활동지 ②'].map(function (t) { var c = mk('span', 'chip', t); step.appendChild(c); return c; });
+    var stepMsg = mk('span', 'msg', ''); step.appendChild(stepMsg);
+    var stepBack = mk('button', 'sub', '더 고치기'); stepBack.type = 'button'; stepBack.hidden = true; step.appendChild(stepBack);
+    var stepBtn = mk('button', '', ''); stepBtn.type = 'button'; step.appendChild(stepBtn);
+    bar.appendChild(step);
     var panes = PREV.map(function (p) {
       var pane = mk('section', 'pane'); pane.id = 'p' + p[0];
       var h = mk('header'); h.appendChild(document.createTextNode('내 활동지 ' + p[1] + ' ')); h.appendChild(mk('span', '', p[2] + ' · 보기만 돼요'));
       var x = mk('button', '', '넓게'); x.type = 'button';
       x.addEventListener('click', function () { var c = 'x' + p[0], on = document.body.classList.contains(c); document.body.classList.remove('xa', 'xb'); if (!on) document.body.classList.add(c); marks(); });
       h.appendChild(x); pane.appendChild(h);
+      var note = h.querySelector('span');
       pane.appendChild(mk('div', 'empty', '맨 위에 학번을 쓰면\n내 활동지 ' + p[1] + ' 답이 여기에 나와요.'));
       wrap.appendChild(pane);
-      return { p: p, el: pane, x: x };
+      return { p: p, el: pane, x: x, note: note };
     });
     document.body.insertBefore(bar, main); document.body.insertBefore(wrap, main); wrap.appendChild(main);
     function marks() { panes.forEach(function (o) { o.x.textContent = document.body.classList.contains('x' + o.p[0]) ? '나란히' : '넓게'; }); }
     var layout = ls('ai2-split-layout'); if (!/^l[123]$/.test(layout || '')) layout = 'l1';
     function setLayout(l) { layout = l; try { localStorage.setItem('ai2-split-layout', l); } catch (e) {} fit(); }
     function fit() {
-      var c = document.body.classList, wide = window.innerWidth >= 1000;
-      c.remove('l1', 'l2', 'l3'); c.toggle('sp', wide); if (wide) c.add(layout); else c.remove('xa', 'xb');
+      var c = document.body.classList, edit = stage === 1 || stage === 2, wide = edit || window.innerWidth >= 1000;
+      c.remove('l1', 'l2', 'l3'); c.toggle('sp', wide); if (wide && !edit) c.add(layout); else c.remove('xa', 'xb');
       btns.forEach(function (b, i) { b.className = LAYOUTS[i][0] === layout ? 'on' : ''; });
     }
+    var stage = 0;   // 0 시작 화면 · 1 ①-1 · 2 ①-2 · 3 활동지 ②
     window.addEventListener('resize', fit); fit();
 
     var FRAME_CSS = 'body{background:#fff!important;zoom:.84}main{width:auto!important;margin:4px 10px!important}.card{border:0!important;box-shadow:none!important;padding:4px!important}' +
@@ -502,21 +539,128 @@
       });
       setTimeout(function () { Array.prototype.forEach.call(d.querySelectorAll('textarea'), function (t) { if (!t.value.trim()) t.placeholder = '(안 씀)'; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; }); }, 60);
     }
+    function saved(o, s) { var k = 'ai2-' + o.p[3] + '-' + s; return ls(k) || ls(k + '-caps') || ls(k + '-photos'); }
+    function clearPane(o) { while (o.el.children.length > 1) o.el.removeChild(o.el.lastChild); }
     var shown = null;
     function showPrev() {
       var s = sid(); if (!s || s === shown) return; shown = s;
       panes.forEach(function (o) {
-        var k = 'ai2-' + o.p[3] + '-' + s, has = ls(k) || ls(k + '-caps') || ls(k + '-photos');
-        while (o.el.children.length > 1) o.el.removeChild(o.el.lastChild);
-        if (!has) { o.el.appendChild(mk('div', 'empty', '이 노트북에는 학번 ' + s + '의 활동지 ' + o.p[1] + ' 답이 저장되어 있지 않아요.\n학번을 다시 확인하고, 맞다면 손을 들어요.')); return; }
+        clearPane(o); o.note.textContent = o.p[2] + ' · 보기만 돼요';
+        if (!saved(o, s)) { o.el.appendChild(mk('div', 'empty', '이 노트북에는 학번 ' + s + '의 활동지 ' + o.p[1] + ' 답이 저장되어 있지 않아요.\n학번을 다시 확인하고, 맞다면 손을 들어요.')); return; }
         var fr = mk('iframe'); fr.title = '내 활동지 ' + o.p[1]; fr.addEventListener('load', function () { lock(fr, s); }); fr.src = o.p[3] + '.html';
         o.el.appendChild(fr);
       });
     }
-    sidEl.addEventListener('input', showPrev); showPrev();
+
+    /* ---------- 3) 단계 화면 ---------- */
+    var clsEl = document.getElementById('className'), nameEl = document.getElementById('name');
+    var EDIT_CSS = 'body{background:#fff!important}main{margin:8px auto!important}.card{border:0!important;box-shadow:none!important;padding:8px 12px!important}' +
+      '.eyebrow,.lead,form>.hint,form>button[type=submit]{display:none!important}.row{pointer-events:none;opacity:.75}';
+    function flow(s) { var o = null; try { o = JSON.parse(ls('ai2-flow-' + s) || 'null'); } catch (e) {} return o || {}; }
+    function setFlow(s, k) { var o = flow(s); o[k] = new Date().toISOString(); try { localStorage.setItem('ai2-flow-' + s, JSON.stringify(o)); } catch (e) {} }
+    function fire(w, el, type) { el.dispatchEvent(new w.Event(type, { bubbles: true })); }
+    function edit(fr, s) {
+      var d, w; try { d = fr.contentDocument; w = fr.contentWindow; } catch (e) { return; }
+      var inp = d && d.getElementById('studentNo'); if (!inp) return;
+      var st = d.createElement('style'); st.textContent = EDIT_CSS; d.head.appendChild(st);
+      var c = d.getElementById('className'), n = d.getElementById('name');
+      c.value = clsEl.value; fire(w, c, 'change'); inp.value = s; fire(w, inp, 'input'); n.value = nameEl.value; fire(w, n, 'input');
+      Array.prototype.forEach.call([c, inp, n], function (el) { el.tabIndex = -1; });
+    }
+    function showEdit(n) {
+      var s = sid(), o = panes[n - 1]; if (!s) return;
+      panes.forEach(clearPane); shown = null;
+      o.note.textContent = o.p[2] + ' · 고칠 수 있어요';
+      var fr = mk('iframe'); fr.title = '내 활동지 ' + o.p[1]; fr.addEventListener('load', function () { edit(fr, s); }); fr.src = o.p[3] + '.html';
+      o.el.appendChild(fr);
+      chips.forEach(function (c, i) { c.className = 'chip' + (i + 1 < n ? ' ok' : i + 1 === n ? ' now' : ''); });
+      ask(false);
+      stepMsg.textContent = saved(o, s) ? '활동지 ' + o.p[1] + o.p[4] + ' 확인해요. 고칠 것이 있으면 고쳐요.' : '이 노트북에 저장된 활동지 ' + o.p[1] + ' 답이 없어요. 쓰던 노트북이 따로 있으면 손을 들어요.';
+    }
+    var asking = false, busy = false;
+    function ask(on) {
+      asking = on; var o = panes[stage - 1]; if (!o) return;
+      stepBack.hidden = !on;
+      stepBtn.textContent = on ? '넘어가기' : '활동지 ' + o.p[1] + ' 제출 완료 → 다음';
+      if (on) stepMsg.textContent = '넘어가면 활동지 ' + o.p[1] + o.p[5] + ' 더 고칠 수 없어요. 넘어갈까요?';
+    }
+    function filled(d) {
+      return Array.prototype.some.call(d.querySelectorAll('#blocks input:not([type=hidden]):not([type=file]):not([type=checkbox]), #blocks textarea'), function (el) { return (el.value || '').trim(); }) ||
+        !!d.querySelector('#blocks .cap[data-done], #blocks .pfold[data-done]');
+    }
+    function finish() {
+      var n = stage, s = sid(), o = panes[n - 1], fr = o.el.querySelector('iframe'), d = null, f = null;
+      try { d = fr && fr.contentDocument; f = d && d.getElementById('f'); } catch (e) {}
+      var done = false, end = function () { if (done) return; done = true; busy = false; stepBtn.disabled = false; setFlow(s, 's' + n); go(); };
+      if (n === 2) fullOn();            // 전체 화면은 누른 바로 그때만 켤 수 있다
+      if (!f || !filled(d)) { end(); return; }
+      busy = true; stepBtn.disabled = true; stepBack.hidden = true; stepMsg.textContent = '활동지 ' + o.p[1] + o.p[4] + ' 제출하는 중이에요…';
+      var sink = d.querySelector('iframe[name=sink]'); if (sink) sink.addEventListener('load', function () { setTimeout(end, 400); });
+      setTimeout(end, 7000);
+      if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new fr.contentWindow.Event('submit', { bubbles: true, cancelable: true }));
+    }
+    stepBtn.addEventListener('click', function () { if (busy) return; if (!asking) ask(true); else finish(); });
+    stepBack.addEventListener('click', function () { if (busy) return; showMsgAgain(); });
+    function showMsgAgain() { var o = panes[stage - 1], s = sid(); ask(false); stepMsg.textContent = '활동지 ' + o.p[1] + o.p[4] + ' 확인해요. 고칠 것이 있으면 고쳐요.'; }
+    function go() {
+      var s = sid(), c = document.body.classList;
+      if (!s) stage = 0; else { var o = flow(s); stage = !o.s1 ? 1 : !o.s2 ? 2 : 3; }
+      c.remove('s0', 's1', 's2', 's3'); c.add('s' + stage); c.toggle('flow', stage > 0);
+      fit();
+      if (stage === 1 || stage === 2) showEdit(stage);
+      if (stage === 3) { showPrev(); begin(); tick(); }
+    }
+
+    // 시작 화면: 반 · 학번 · 이름
+    var start = mk('div'); start.id = 'flowstart';
+    start.innerHTML = '<div class="fc"><h1>인공지능 프로젝트 · 마지막 시간</h1><p>반 · 학번 · 이름을 쓰고 시작해요.</p>' +
+      '<ol><li>활동지 ①-1 확인 → 「제출 완료」</li><li>활동지 ①-2 확인 → 「제출 완료」</li><li>활동지 ② 쓰기 (전체 화면)</li></ol>' +
+      '<label for="fsCls">반</label><select id="fsCls">' + clsEl.innerHTML + '</select>' +
+      '<label for="fsNo">학번</label><input id="fsNo" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="예: 20101">' +
+      '<label for="fsName">이름</label><input id="fsName" autocomplete="off">' +
+      '<p class="err" id="fsErr"></p><button type="button" id="fsGo">시작</button></div>';
+    document.body.appendChild(start);
+    function begin0() {
+      var c = document.getElementById('fsCls').value, no = document.getElementById('fsNo').value.trim(), nm = document.getElementById('fsName').value.trim();
+      var err = !c ? '반을 골라요.' : !/^\d{5}$/.test(no) ? '학번 다섯 자리를 써요.' : !nm ? '이름을 써요.' : '';
+      document.getElementById('fsErr').textContent = err; if (err) return;
+      clsEl.value = c; fire(window, clsEl, 'change'); sidEl.value = no; fire(window, sidEl, 'input'); nameEl.value = nm; fire(window, nameEl, 'input');
+      Array.prototype.forEach.call([clsEl, sidEl, nameEl], function (el) { el.tabIndex = -1; });
+      go();
+    }
+    document.getElementById('fsGo').addEventListener('click', begin0);
+    start.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') begin0(); });
+
+    // 3단계 가림 화면: 전체 화면이 아니거나 이 창을 벗어나면 가린다
+    var fsg = mk('div'); fsg.id = 'fsg';
+    fsg.innerHTML = '<div class="fc"><h1 id="fsgH"></h1><p id="fsgP"></p><button type="button" id="fsgBtn"></button></div>';
+    document.body.appendChild(fsg);
+    var fsOK = !!document.documentElement.requestFullscreen;
+    function fullOn() {
+      if (!fsOK || document.fullscreenElement) return;
+      var p; try { p = document.documentElement.requestFullscreen(); } catch (e) { return; }
+      if (p && p.catch) p.catch(function () {});     // 안 켜지면 가림 화면의 단추가 다시 시도한다
+    }
+    function present() { return document.hasFocus() && !document.hidden && (!fsOK || !!document.fullscreenElement); }
+    function guard(on, first) {
+      if (on === fsg.classList.contains('on') && first === fsg.classList.contains('first')) return;
+      fsg.className = (on ? 'on' : '') + (first ? ' first' : '');
+      wrap.inert = on;
+      if (!on) return;
+      document.getElementById('fsgH').textContent = first ? '활동지 ②는 전체 화면에서 써요' : '이 창을 벗어났어요';
+      document.getElementById('fsgP').textContent = first ? '아래 단추를 누르면 전체 화면으로 바뀌어요. 다른 창 · 다른 탭으로 가면 횟수와 시간이 기록돼요.' : '벗어난 횟수와 시간이 기록되고 있어요. 아래 단추를 눌러 돌아와요.';
+      document.getElementById('fsgBtn').textContent = fsOK ? '전체 화면으로 ' + (first ? '시작하기' : '돌아가기') : '계속 쓰기';
+    }
+    // 눌러도 전체 화면이 한 번도 켜지지 않는 브라우저(두 번 연속)에서는 전체 화면 없이 창 벗어남만 본다
+    var fsSeen = 0, fsFail = 0;
+    document.getElementById('fsgBtn').addEventListener('click', function () {
+      var seen = fsSeen; fullOn(); window.focus(); setTimeout(tick, 150);
+      setTimeout(function () { if (fsOK && !document.fullscreenElement && fsSeen === seen && ++fsFail >= 2) fsOK = false; tick(); }, 1500);
+    });
+    document.addEventListener('fullscreenchange', function () { fsSeen++; if (document.fullscreenElement) fsFail = 0; setTimeout(tick, 0); });
 
     /* ---------- 2) 창 벗어남 기록 ---------- */
-    var AW = null, akey = null, since = null;
+    var AW = null, akey = null, since = null, armed = false, beat = 0;
     function two(n) { return (n < 10 ? '0' : '') + n; }
     function dur(ms) { var s = Math.round(ms / 1000); return s < 60 ? s + '초' : Math.floor(s / 60) + '분 ' + (s % 60) + '초'; }
     function keep() { if (akey) { try { localStorage.setItem(akey, JSON.stringify(AW)); } catch (e) {} } }
@@ -530,12 +674,19 @@
       var s = sid(); if (!s) return; var k = 'ai2-' + FORM_ID + '-' + s + '-away'; if (k === akey) return;
       akey = k; AW = null; try { AW = JSON.parse(ls(k) || 'null'); } catch (e) {}
       if (!AW || typeof AW.n !== 'number') AW = { n: 0, total: 0, max: 0, loads: 0, log: [] };
-      AW.loads++; since = null; keep(); paint();
+      AW.loads++; since = null; armed = false; keep(); paint();
     }
     function tick() {
-      if (!akey) return;
-      var on = document.hasFocus() && !document.hidden, now = Date.now();
+      if (stage !== 3 || !akey) { since = null; guard(false, false); return; }
+      var on = present(), now = Date.now();
+      if (!armed) {
+        if (AW.hb) { since = AW.hb; armed = true; }                       // 다시 열었음: 마지막으로 있던 때부터 벗어난 것으로 센다
+        else if (on) { armed = true; }
+        else { guard(true, true); return; }
+      }
+      guard(!on, false);
       if (!on) { if (since == null) since = now; return; }
+      if (now - beat > 5000) { beat = now; AW.hb = now; keep(); }
       if (since == null) return;
       var ms = now - since, t = new Date(since); since = null;
       if (ms < 2000) return;
@@ -545,8 +696,8 @@
       var m = '이 창을 벗어났다가 돌아왔어요 (' + dur(ms) + '). 횟수와 시간이 기록돼요.';
       toast.textContent = m; toast.className = 'toast'; setTimeout(function () { if (toast.textContent === m) toast.textContent = ''; }, 4000);
     }
-    sidEl.addEventListener('input', begin); begin();
     setInterval(tick, 500);
+    go();
     document.addEventListener('visibilitychange', tick); window.addEventListener('blur', function () { setTimeout(tick, 0); }); window.addEventListener('focus', tick);
     var send = HTMLFormElement.prototype.submit;
     form.submit = function () {
@@ -557,5 +708,115 @@
     };
   })();
   </script>
+<!-- 수업 시간에만 열리는 잠금 (활동지 ①-1 · ①-2). make_forms.py가 GATE_OPEN · GATE_CODE를 넣는다.
+     활동지 ② 안의 나눠 보기(같은 사이트의 iframe)에서는 잠그지 않는다 — 거기서는 원래 읽기 전용이다. -->
+<style>
+  #gate { position:fixed; inset:0; z-index:9999; display:none; place-items:center; padding:16px; background:#f5f7fb; overflow:auto; }
+  #gate.on { display:grid; }
+  #gate .gc { width:min(560px,100%); background:#fff; border:1px solid #d9e0ec; border-radius:24px; box-shadow:0 20px 60px rgba(31,41,55,.12); padding:32px; }
+  #gate h1 { margin:0 0 12px; font-size:1.6rem; letter-spacing:-.03em; }
+  #gate p { margin:8px 0 0; color:#475467; }
+  #gate button { margin-top:16px; padding:10px 16px; border-radius:12px; border:1px solid #d9e0ec; background:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  #gate details { margin-top:22px; color:#667085; font-size:.92rem; }
+  #gate summary { cursor:pointer; }
+  #gate details input { width:160px; margin:10px 8px 0 0; padding:9px 12px; border:1px solid #d9e0ec; border-radius:10px; font:inherit; }
+  #gate details button { margin-top:10px; }
+</style>
+<div id="gate" class="on" role="dialog" aria-live="polite">
+  <div class="gc">
+    <h1 id="gateH">확인하는 중이에요</h1>
+    <p id="gateP">잠깐만 기다려요.</p>
+    <p id="gateKeep" hidden>쓴 답은 사라지지 않아요. 이 노트북에 그대로 남아 있어요.</p>
+    <button type="button" id="gateCls" hidden>반 다시 고르기</button>
+    <button type="button" id="gateRetry" hidden>다시 확인</button>
+    <details id="gateT" hidden>
+      <summary>선생님 확인</summary>
+      <input id="gateCode" type="password" autocomplete="off" inputmode="numeric" aria-label="선생님 코드">
+      <button type="button" id="gateBtn">열기</button>
+      <p id="gateMsg"></p>
+    </details>
+  </div>
+</div>
+<script>
+  (function () {
+    var gate = document.getElementById('gate'), main = document.getElementById('spwrap') || document.querySelector('main');
+    var embedded = false;
+    try { embedded = window.parent !== window && window.parent.location.origin === location.origin; } catch (e) {}
+    if (embedded) { gate.remove(); return; }
+
+    var OPEN = {"인공지능C": [["2026-12-04T09:35:00+09:00", "2026-12-04T10:35:00+09:00"], ["2026-12-04T12:35:00+09:00", "2026-12-04T13:35:00+09:00"]], "인공지능F": [["2026-12-04T13:35:00+09:00", "2026-12-04T14:35:00+09:00"], ["2026-12-04T12:35:00+09:00", "2026-12-04T13:35:00+09:00"]], "인공지능G": [["2026-12-04T08:35:00+09:00", "2026-12-04T09:35:00+09:00"], ["2026-12-04T12:35:00+09:00", "2026-12-04T13:35:00+09:00"]]};      // 반마다 열리는 시간 [[시작, 끝], …] — 한국 시각
+    var CODE = {"salt": "j3rNtBTpK+HTvH6Bld6mMg==", "hash": "MueWi4x2//FUoWDws00dJ2YyZOKq3cnoI7fFKc/KQ3U=", "iter": 200000};      // 선생님 코드 확인값 (코드 자체는 여기 없음)
+    var FREE = Date.parse("2026-12-04T07:30:00+09:00") || 0;   // 이 시각 전에는 선생님 코드를 학교 시간 밖에서도 받는다 (교사 사전 점검용)
+    var UNLOCK_MIN = 60, UKEY = 'ai2-gate-unlock';
+    var $ = function (id) { return document.getElementById(id); };
+    var cls = $('className');
+    var base = null, t0 = 0, w0 = 0, syncing = false;   // base = 서버 시각(ms), t0 = 그때의 performance.now()
+
+    function now() { return base === null ? null : base + (performance.now() - t0); }
+    function slept() { return base !== null && Math.abs((Date.now() - w0) - (performance.now() - t0)) > 60000; }
+    function sync() {
+      if (syncing) return; syncing = true;
+      fetch(location.pathname + '?t=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        var d = Date.parse(r.headers.get('date') || ''); if (!d) throw 0;
+        base = d; t0 = performance.now(); w0 = Date.now();
+      }).catch(function () { base = null; }).then(function () { syncing = false; tick(); });
+    }
+    function active(c, t) { return (OPEN[c] || []).some(function (w) { return t >= Date.parse(w[0]) && t < Date.parse(w[1]); }); }
+    function unlocked(t) { var u = 0; try { u = Number(sessionStorage.getItem(UKEY)) || 0; } catch (e) {} return t < u; }
+    function schoolHours(t) { if (t < FREE) return true; var k = new Date(t + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(), wd = k.getUTCDay(); return wd >= 1 && wd <= 5 && m >= 450 && m < 1050; }
+
+    function show(h, p, o) {
+      o = o || {};
+      $('gateH').textContent = h; $('gateP').textContent = p;
+      $('gateKeep').hidden = !o.keep; $('gateCls').hidden = !o.cls; $('gateRetry').hidden = !o.retry; $('gateT').hidden = !o.teacher;
+      if (!gate.classList.contains('on')) { gate.classList.add('on'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+      if (main) main.inert = true;
+    }
+    function open() { gate.classList.remove('on'); if (main) main.inert = false; }
+
+    function tick() {
+      if (slept()) { base = null; sync(); }
+      var t = now();
+      if (t === null) {
+        if (syncing) show('확인하는 중이에요', '잠깐만 기다려요.');
+        else show('시간을 확인하지 못했어요', '인터넷 연결을 확인하고 다시 눌러요.', { retry: true, keep: true });
+        return;
+      }
+      if (unlocked(t)) { open(); return; }
+      var c = cls ? cls.value : '';
+      var any = Object.keys(OPEN).some(function (k) { return active(k, t); });
+      if (c ? active(c, t) : any) { open(); return; }
+      if (c && any) show('지금은 ' + c + ' 수업 시간이 아니에요', '이 활동지는 우리 반 수업 시간에만 열려요.', { cls: true, keep: true, teacher: schoolHours(t) });
+      else show('지금은 열리지 않아요', '이 활동지는 수업 시간에만 열려요.', { keep: true, teacher: schoolHours(t) });
+    }
+
+    function b64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+    function tryCode() {
+      var v = $('gateCode').value.trim(), t = now(); if (!v || t === null) return;
+      if (!schoolHours(t)) { $('gateMsg').textContent = '지금은 열 수 없어요.'; return; }
+      $('gateMsg').textContent = '확인하는 중…';
+      crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+        return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(CODE.salt), iterations: CODE.iter }, k, 256);
+      }).then(function (bits) {
+        var a = new Uint8Array(bits), want = b64(CODE.hash), ok = a.length === want.length;
+        for (var i = 0; ok && i < a.length; i++) if (a[i] !== want[i]) ok = false;
+        if (!ok) { $('gateMsg').textContent = '코드가 맞지 않아요.'; return; }
+        try { sessionStorage.setItem(UKEY, String(now() + UNLOCK_MIN * 60000)); } catch (e) {}
+        $('gateCode').value = ''; $('gateMsg').textContent = ''; tick();
+      }).catch(function () { $('gateMsg').textContent = '확인하지 못했어요.'; });
+    }
+
+    $('gateBtn').addEventListener('click', tryCode);
+    $('gateCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') tryCode(); });
+    $('gateRetry').addEventListener('click', sync);
+    $('gateCls').addEventListener('click', function () { if (document.getElementById('flowstart')) { location.reload(); return; } if (cls) { cls.value = ''; cls.dispatchEvent(new Event('change', { bubbles: true })); } tick(); });
+    if (cls) cls.addEventListener('change', tick);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
+    window.addEventListener('focus', function () { if (slept()) sync(); else tick(); });
+    setInterval(tick, 15000); setInterval(sync, 120000);
+    if (main) main.inert = true;
+    sync();
+  })();
+</script>
 </body>
 </html>
