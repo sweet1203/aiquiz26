@@ -410,5 +410,114 @@
       }, true);
     })();
   </script>
+<!-- 수업 시간에만 열리는 잠금 (활동지 ①-1 · ①-2). make_forms.py가 GATE_OPEN · GATE_CODE를 넣는다.
+     활동지 ② 안의 나눠 보기(같은 사이트의 iframe)에서는 잠그지 않는다 — 거기서는 원래 읽기 전용이다. -->
+<style>
+  #gate { position:fixed; inset:0; z-index:9999; display:none; place-items:center; padding:16px; background:#f5f7fb; overflow:auto; }
+  #gate.on { display:grid; }
+  #gate .gc { width:min(560px,100%); background:#fff; border:1px solid #d9e0ec; border-radius:24px; box-shadow:0 20px 60px rgba(31,41,55,.12); padding:32px; }
+  #gate h1 { margin:0 0 12px; font-size:1.6rem; letter-spacing:-.03em; }
+  #gate p { margin:8px 0 0; color:#475467; }
+  #gate button { margin-top:16px; padding:10px 16px; border-radius:12px; border:1px solid #d9e0ec; background:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  #gate details { margin-top:22px; color:#667085; font-size:.92rem; }
+  #gate summary { cursor:pointer; }
+  #gate details input { width:160px; margin:10px 8px 0 0; padding:9px 12px; border:1px solid #d9e0ec; border-radius:10px; font:inherit; }
+  #gate details button { margin-top:10px; }
+</style>
+<div id="gate" class="on" role="dialog" aria-live="polite">
+  <div class="gc">
+    <h1 id="gateH">확인하는 중이에요</h1>
+    <p id="gateP">잠깐만 기다려요.</p>
+    <p id="gateKeep" hidden>쓴 답은 사라지지 않아요. 이 노트북에 그대로 남아 있어요.</p>
+    <button type="button" id="gateCls" hidden>반 다시 고르기</button>
+    <button type="button" id="gateRetry" hidden>다시 확인</button>
+    <details id="gateT" hidden>
+      <summary>선생님 확인</summary>
+      <input id="gateCode" type="password" autocomplete="off" inputmode="numeric" aria-label="선생님 코드">
+      <button type="button" id="gateBtn">열기</button>
+      <p id="gateMsg"></p>
+    </details>
+  </div>
+</div>
+<script>
+  (function () {
+    var gate = document.getElementById('gate'), main = document.querySelector('main');
+    var embedded = false;
+    try { embedded = window.parent !== window && window.parent.location.origin === location.origin; } catch (e) {}
+    if (embedded) { gate.remove(); return; }
+
+    var OPEN = {"인공지능C": [], "인공지능F": [], "인공지능G": []};      // 반마다 열리는 시간 [[시작, 끝], …] — 한국 시각
+    var CODE = {"salt": "j3rNtBTpK+HTvH6Bld6mMg==", "hash": "MueWi4x2//FUoWDws00dJ2YyZOKq3cnoI7fFKc/KQ3U=", "iter": 200000};      // 선생님 코드 확인값 (코드 자체는 여기 없음)
+    var UNLOCK_MIN = 60, UKEY = 'ai2-gate-unlock';
+    var $ = function (id) { return document.getElementById(id); };
+    var cls = $('className');
+    var base = null, t0 = 0, w0 = 0, syncing = false;   // base = 서버 시각(ms), t0 = 그때의 performance.now()
+
+    function now() { return base === null ? null : base + (performance.now() - t0); }
+    function slept() { return base !== null && Math.abs((Date.now() - w0) - (performance.now() - t0)) > 60000; }
+    function sync() {
+      if (syncing) return; syncing = true;
+      fetch(location.pathname + '?t=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        var d = Date.parse(r.headers.get('date') || ''); if (!d) throw 0;
+        base = d; t0 = performance.now(); w0 = Date.now();
+      }).catch(function () { base = null; }).then(function () { syncing = false; tick(); });
+    }
+    function active(c, t) { return (OPEN[c] || []).some(function (w) { return t >= Date.parse(w[0]) && t < Date.parse(w[1]); }); }
+    function unlocked(t) { var u = 0; try { u = Number(sessionStorage.getItem(UKEY)) || 0; } catch (e) {} return t < u; }
+    function schoolHours(t) { var k = new Date(t + 9 * 3600000), m = k.getUTCHours() * 60 + k.getUTCMinutes(), wd = k.getUTCDay(); return wd >= 1 && wd <= 5 && m >= 450 && m < 1050; }
+
+    function show(h, p, o) {
+      o = o || {};
+      $('gateH').textContent = h; $('gateP').textContent = p;
+      $('gateKeep').hidden = !o.keep; $('gateCls').hidden = !o.cls; $('gateRetry').hidden = !o.retry; $('gateT').hidden = !o.teacher;
+      if (!gate.classList.contains('on')) { gate.classList.add('on'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+      if (main) main.inert = true;
+    }
+    function open() { gate.classList.remove('on'); if (main) main.inert = false; }
+
+    function tick() {
+      if (slept()) { base = null; sync(); }
+      var t = now();
+      if (t === null) {
+        if (syncing) show('확인하는 중이에요', '잠깐만 기다려요.');
+        else show('시간을 확인하지 못했어요', '인터넷 연결을 확인하고 다시 눌러요.', { retry: true, keep: true });
+        return;
+      }
+      if (unlocked(t)) { open(); return; }
+      var c = cls ? cls.value : '';
+      var any = Object.keys(OPEN).some(function (k) { return active(k, t); });
+      if (c ? active(c, t) : any) { open(); return; }
+      if (c && any) show('지금은 ' + c + ' 수업 시간이 아니에요', '이 활동지는 우리 반 수업 시간에만 열려요.', { cls: true, keep: true, teacher: schoolHours(t) });
+      else show('지금은 열리지 않아요', '이 활동지는 수업 시간에만 열려요.', { keep: true, teacher: schoolHours(t) });
+    }
+
+    function b64(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+    function tryCode() {
+      var v = $('gateCode').value.trim(), t = now(); if (!v || t === null) return;
+      if (!schoolHours(t)) { $('gateMsg').textContent = '지금은 열 수 없어요.'; return; }
+      $('gateMsg').textContent = '확인하는 중…';
+      crypto.subtle.importKey('raw', new TextEncoder().encode(v), 'PBKDF2', false, ['deriveBits']).then(function (k) {
+        return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(CODE.salt), iterations: CODE.iter }, k, 256);
+      }).then(function (bits) {
+        var a = new Uint8Array(bits), want = b64(CODE.hash), ok = a.length === want.length;
+        for (var i = 0; ok && i < a.length; i++) if (a[i] !== want[i]) ok = false;
+        if (!ok) { $('gateMsg').textContent = '코드가 맞지 않아요.'; return; }
+        try { sessionStorage.setItem(UKEY, String(now() + UNLOCK_MIN * 60000)); } catch (e) {}
+        $('gateCode').value = ''; $('gateMsg').textContent = ''; tick();
+      }).catch(function () { $('gateMsg').textContent = '확인하지 못했어요.'; });
+    }
+
+    $('gateBtn').addEventListener('click', tryCode);
+    $('gateCode').addEventListener('keydown', function (e) { if (e.key === 'Enter') tryCode(); });
+    $('gateRetry').addEventListener('click', sync);
+    $('gateCls').addEventListener('click', function () { if (cls) { cls.value = ''; cls.dispatchEvent(new Event('change', { bubbles: true })); } tick(); });
+    if (cls) cls.addEventListener('change', tick);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
+    window.addEventListener('focus', function () { if (slept()) sync(); else tick(); });
+    setInterval(tick, 15000); setInterval(sync, 120000);
+    if (main) main.inert = true;
+    sync();
+  })();
+</script>
 </body>
 </html>
