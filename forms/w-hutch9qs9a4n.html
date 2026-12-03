@@ -415,7 +415,10 @@
        2) 창 벗어남 기록: 이 창(탭)을 벗어난 횟수 · 시간을 제출할 때 함께 보냄 (3번 답 끝 + 사용자환경 칸). 수집기는 그대로.
        3) 단계 화면 (2026-12-03): 반 · 학번 · 이름 → 1단계 ①-1 확인 · 제출 완료 → 2단계 ①-2 확인 · 제출 완료 → 3단계 활동지 ②.
           1 · 2단계에서는 ①-1 · ①-2를 고칠 수 있고, 「제출 완료」를 누르면 그 내용이 제출되고 잠긴다(이 노트북의 ai2-flow-학번).
-          3단계는 전체 화면에서만 쓸 수 있고, 창을 벗어나면 화면이 가려지고 기록된다. -->
+          3단계는 전체 화면에서만 쓸 수 있고, 창을 벗어나면 화면이 가려지고 기록된다.
+       4) 시트에서 불러오기 (2026-12-03 밤): 시작할 때 캡처 수집기(kind: 'answers')에서 이 학생의 ①-1 · ①-2 제출 줄(반 탭에 있는 것만)을 받아,
+          칸마다 「마지막으로 채워서 낸 답」을 모아 이 노트북 저장 자리에 써 넣는다 → 노트북이 바뀌어도 보이고, 제출하지 않고 적어 둔 내용은 빠진다.
+          활동지마다 이 노트북에서 한 번만 한다(ai2-sheet-폼-학번) — 그 뒤 1 · 2단계에서 고친 내용이 새로 고침으로 사라지지 않게. 못 받으면 예전처럼 노트북 저장본을 쓴다. -->
   <style>
     #spbar, .pane { display:none; }
     body.sp { height:100vh; overflow:hidden; }
@@ -560,6 +563,95 @@
       });
     }
 
+    /* ---------- 4) 시트에서 불러오기 ---------- */
+    var CAP = 'https://script.google.com/macros/s/AKfycbzq-CB6BteWTEiAQ8Gu4-wO9UPxI_fxQKZot76-mXEk36xPZnPUYBCJqBs-oAAK1O0H/exec';
+    var SHEET = null, sheetWhy = '', loading = false, nameFail = 0;
+    var EMPTY = /^\((비어 있음|안 고름|안 올림|안 붙임)\)$/, CAPLINE = /^(.+?): (✓ .+|\(안 붙임\))$/;
+    function fetchSheet(c, no, nm, cb) {
+      var done = false, fin = function (j) { if (done) return; done = true; cb(j); };
+      var ctl = window.AbortController ? new AbortController() : null;
+      setTimeout(function () { if (ctl) { try { ctl.abort(); } catch (e) {} } fin(null); }, 12000);
+      try {
+        fetch(CAP, { method: 'POST', body: JSON.stringify({ kind: 'answers', cls: c, no: no, name: nm }), signal: ctl ? ctl.signal : undefined })
+          .then(function (r) { return r.json(); }).then(fin, function () { fin(null); });
+      } catch (e) { fin(null); }
+    }
+    function sections(a) {
+      var out = [];
+      (a || []).forEach(function (x) {
+        String(x || '').replace(/\r/g, '').split(/(?:^|\n)■ /).forEach(function (t) {
+          if (!t.trim()) return; var k = t.indexOf('\n');
+          out.push([(k < 0 ? t : t.slice(0, k)).trim(), (k < 0 ? '' : t.slice(k + 1)).trim()]);
+        });
+      });
+      return out;
+    }
+    // 낸 순서대로 훑어 칸마다 「마지막으로 채워서 낸 답」을 남긴다
+    function mergeRows(rows) {
+      var by = {};
+      rows.slice().sort(function (a, b) { return a.t - b.t; }).forEach(function (r) {
+        var m = by[r.id] = by[r.id] || { n: 0, f: {}, caps: {} }; m.n++;
+        sections(r.a).forEach(function (sec) {
+          var label = sec[0], val = sec[1];
+          if (!val) {                                   // 고르는 칸은 「항목: 값」 한 줄
+            var i = label.lastIndexOf(': '); if (i < 0) return;
+            var v = label.slice(i + 2).trim(); if (v && !EMPTY.test(v)) m.f[label.slice(0, i)] = v;
+            return;
+          }
+          var lines = val.split('\n');
+          if (lines.every(function (l) { return CAPLINE.test(l); })) {   // 캡처 칸: 칸마다 따로
+            lines.forEach(function (l) { var x = CAPLINE.exec(l); if (x[2].charAt(0) === '✓') m.caps[x[1]] = x[2].replace(/^✓\s*/, ''); });
+            return;
+          }
+          if (!EMPTY.test(val)) m.f[label] = val;
+        });
+      });
+      return by;
+    }
+    function tableRows(raw, cols) {
+      var rows = {}; if (!raw) return rows;
+      raw.split('\n').forEach(function (line) {
+        var mm = /^(\d+)\)\s(.*)$/.exec(line); if (!mm) return;
+        var rest = mm[2], out = [];
+        for (var j = 0; j < cols.length; j++) {
+          var head = cols[j] + ': '; if (rest.indexOf(head) !== 0) return;
+          rest = rest.slice(head.length);
+          var cut = j + 1 < cols.length ? rest.indexOf(' | ' + cols[j + 1] + ': ') : -1;
+          var v = cut < 0 ? rest : rest.slice(0, cut); rest = cut < 0 ? '' : rest.slice(cut + 3);
+          out.push(v === '-' ? '' : v);
+        }
+        rows[+mm[1]] = out;
+      });
+      return rows;
+    }
+    // 활동지 화면(d)의 칸 순서대로 값을 만들어 이 노트북 저장 자리에 써 넣는다. 한 번만.
+    function applySheet(d, formId, s) {
+      var m = SHEET && SHEET[formId]; if (!m || !m.n) return false;
+      var flag = 'ai2-sheet-' + formId + '-' + s; if (ls(flag)) return false;
+      var base = 'ai2-' + formId + '-' + s, tc = {};
+      try {
+        var vals = Array.prototype.map.call(d.querySelectorAll('#blocks input:not([type=file]),#blocks textarea,#blocks select'), function (el) {
+          if (el.type === 'checkbox') return false;
+          var tb = el.closest('table[data-k]');
+          if (tb) {
+            var L = tb.dataset.label, rows = tc[L] || (tc[L] = tableRows(m.f[L], JSON.parse(tb.dataset.cols)));
+            var tr = el.closest('tr'), r = Array.prototype.indexOf.call(tb.querySelectorAll('tr'), tr), j = Array.prototype.indexOf.call(tr.querySelectorAll('input,select'), el);
+            return (rows[r] && rows[r][j]) || '';
+          }
+          return el.dataset.k ? (m.f[el.dataset.label] || '') : '';
+        });
+        var old = ls(base); if (old) localStorage.setItem('ai2-backup-' + formId + '-' + s, old);
+        localStorage.setItem(base, JSON.stringify(vals));
+        var c = {}; try { c = JSON.parse(ls(base + '-caps') || '{}') || {}; } catch (e) { c = {}; }
+        Object.keys(m.caps).forEach(function (k) { c[k] = m.caps[k]; });
+        if (Object.keys(c).length) localStorage.setItem(base + '-caps', JSON.stringify(c));
+        var pf = d.querySelector('#blocks .pfold[data-k]'), pv = pf && m.f[pf.dataset.label];
+        if (pv) localStorage.setItem(base + '-photos', pv.replace(/^✓\s*/, ''));
+        localStorage.setItem(flag, new Date().toISOString());
+      } catch (e) { return false; }
+      return true;
+    }
+
     /* ---------- 3) 단계 화면 ---------- */
     var clsEl = document.getElementById('className'), nameEl = document.getElementById('name');
     var EDIT_CSS = 'body{background:#fff!important}main{margin:8px auto!important}.card{border:0!important;box-shadow:none!important;padding:8px 12px!important}' +
@@ -571,6 +663,8 @@
       var d, w; try { d = fr.contentDocument; w = fr.contentWindow; } catch (e) { return; }
       var inp = d && d.getElementById('studentNo'); if (!inp) return;
       var st = d.createElement('style'); st.textContent = EDIT_CSS; d.head.appendChild(st);
+      var from = applySheet(d, fr.dataset.form, s);
+      if (from && !asking && !busy) stepMsg.textContent = '수업 시간에 제출한 내 답을 불러왔어요. 확인하고, 고칠 것이 있으면 고쳐요.';
       var c = d.getElementById('className'), n = d.getElementById('name');
       c.value = clsEl.value; fire(w, c, 'change'); inp.value = s; fire(w, inp, 'input'); n.value = nameEl.value; fire(w, n, 'input');
       Array.prototype.forEach.call([c, inp, n], function (el) { el.tabIndex = -1; });
@@ -579,11 +673,13 @@
       var s = sid(), o = panes[n - 1]; if (!s) return;
       panes.forEach(clearPane); shown = null;
       o.note.textContent = o.p[2] + ' · 고칠 수 있어요';
-      var fr = mk('iframe'); fr.title = '내 활동지 ' + o.p[1]; fr.addEventListener('load', function () { edit(fr, s); }); fr.src = o.p[3] + '.html';
+      var fr = mk('iframe'); fr.title = '내 활동지 ' + o.p[1]; fr.dataset.form = o.p[3]; fr.addEventListener('load', function () { edit(fr, s); }); fr.src = o.p[3] + '.html';
       o.el.appendChild(fr);
       chips.forEach(function (c, i) { c.className = 'chip' + (i + 1 < n ? ' ok' : i + 1 === n ? ' now' : ''); });
       ask(false);
-      stepMsg.textContent = saved(o, s) ? '활동지 ' + o.p[1] + o.p[4] + ' 확인해요. 고칠 것이 있으면 고쳐요.' : '이 노트북에 저장된 활동지 ' + o.p[1] + ' 답이 없어요. 쓰던 노트북이 따로 있으면 손을 들어요.';
+      var inSheet = SHEET && SHEET[o.p[3]] && SHEET[o.p[3]].n;
+      stepMsg.textContent = (saved(o, s) || inSheet) ? '활동지 ' + o.p[1] + o.p[4] + ' 확인해요. 고칠 것이 있으면 고쳐요.' + (sheetWhy ? ' (제출 기록을 불러오지 못해 이 노트북에 저장된 답이에요)' : '')
+        : (sheetWhy ? '제출 기록을 불러오지 못했고 이 노트북에 저장된 활동지 ' + o.p[1] + ' 답도 없어요. 손을 들어요.' : '제출한 활동지 ' + o.p[1] + ' 답이 없어요. 지금 써서 내요.');
     }
     var asking = false, busy = false;
     function ask(on) {
@@ -631,7 +727,17 @@
     function begin0() {
       var c = document.getElementById('fsCls').value, no = document.getElementById('fsNo').value.trim(), nm = document.getElementById('fsName').value.trim();
       var err = !c ? '반을 골라요.' : !/^\d{5}$/.test(no) ? '학번 다섯 자리를 써요.' : !nm ? '이름을 써요.' : '';
-      document.getElementById('fsErr').textContent = err; if (err) return;
+      document.getElementById('fsErr').textContent = err; if (err || loading) return;
+      var btn = document.getElementById('fsGo'); loading = true; btn.disabled = true; btn.textContent = '제출 기록을 불러오는 중…';
+      fetchSheet(c, no, nm, function (j) {
+        loading = false; btn.disabled = false; btn.textContent = '시작';
+        if (j && j.ok) { SHEET = mergeRows(j.rows || []); sheetWhy = ''; }
+        else if (j && j.why === 'name' && ++nameFail < 2) { document.getElementById('fsErr').textContent = '이름이 명단과 달라요. 반 · 학번 · 이름을 다시 확인해요. (맞게 썼다면 한 번 더 누르고 손을 들어요)'; return; }
+        else { SHEET = null; sheetWhy = (j && j.why) || 'net'; }
+        enter(c, no, nm);
+      });
+    }
+    function enter(c, no, nm) {
       clsEl.value = c; fire(window, clsEl, 'change'); sidEl.value = no; fire(window, sidEl, 'input'); nameEl.value = nm; fire(window, nameEl, 'input');
       Array.prototype.forEach.call([clsEl, sidEl, nameEl], function (el) { el.tabIndex = -1; });
       go();
