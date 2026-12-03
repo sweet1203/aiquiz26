@@ -470,6 +470,14 @@
     #flowstart ol { margin:12px 0 4px; padding-left:20px; color:var(--ink); }
     #flowstart .err { color:var(--warn); font-weight:700; min-height:1.4em; }
     #fsg { z-index:9500; }
+    #fin { position:fixed; inset:0; z-index:9600; display:none; place-items:center; padding:16px; background:#f5f7fb; overflow:auto; }
+    #fin.on { display:grid; }
+    #fin .fc { width:min(560px,100%); background:#fff; border:1px solid var(--line); border-radius:24px; box-shadow:0 20px 60px rgba(31,41,55,.12); padding:30px; }
+    #fin h1 { margin:0 0 6px; font-size:1.5rem; }
+    #fin p { margin:6px 0 0; color:var(--muted); }
+    #fin button.sub { background:#eef2f8; color:var(--ink); margin-top:8px; }
+    /* 12/3 교사 요청: 「3. 보충」 칸은 보이지 않게 (칸 순서 · 자동 기록이 들어가는 3번 답은 그대로) */
+    #blocks .qb[data-q="3"] { display:none; }
     #fsg h1 { color:var(--warn); }
     #fsg.first h1 { color:var(--ink); }
   </style>
@@ -677,6 +685,7 @@
       AW.loads++; since = null; armed = false; keep(); paint();
     }
     function tick() {
+      if (closed) return;
       if (stage !== 3 || !akey) { since = null; guard(false, false); return; }
       var on = present(), now = Date.now();
       if (!armed) {
@@ -699,12 +708,32 @@
     setInterval(tick, 500);
     go();
     document.addEventListener('visibilitychange', tick); window.addEventListener('blur', function () { setTimeout(tick, 0); }); window.addEventListener('focus', tick);
+    // 제출하면 「닫기」 화면: 닫기를 누르면 기록을 멈추고 전체 화면을 끈다
+    var closed = false;
+    var fin = mk('div'); fin.id = 'fin';
+    fin.innerHTML = '<div class="fc"><h1 id="finH"></h1><p id="finP"></p><button type="button" id="finClose">닫기</button><button type="button" id="finBack" class="sub">돌아가서 더 고치기</button></div>';
+    document.body.appendChild(fin);
+    function showFin() {
+      document.getElementById('finH').textContent = '활동지 ②를 제출했어요';
+      document.getElementById('finP').textContent = new Date().toLocaleTimeString('ko-KR') + '에 제출됐어요. 다 끝났으면 「닫기」를 눌러요.';
+      fin.className = 'on';
+    }
+    document.getElementById('finBack').addEventListener('click', function () { fin.className = ''; });
+    document.getElementById('finClose').addEventListener('click', function () {
+      closed = true; since = null; fsg.className = ''; wrap.inert = true;
+      if (document.fullscreenElement && document.exitFullscreen) { try { var p = document.exitFullscreen(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+      document.getElementById('finH').textContent = '끝났어요. 수고했어요';
+      document.getElementById('finP').textContent = '이 탭을 닫아요.';
+      document.getElementById('finClose').hidden = true; document.getElementById('finBack').hidden = true;
+      setTimeout(function () { try { window.close(); } catch (e) {} }, 200);
+    });
     var send = HTMLFormElement.prototype.submit;
     form.submit = function () {
       var s = summary(), ua = document.getElementById('userAgent'), a3 = document.getElementById('answer3');
       if (ua) ua.value = ua.value + ' | ' + s;
       if (a3) a3.value = a3.value + '\n\n■ [자동 기록] 이 창을 벗어난 횟수 · 시간\n' + s;
       send.call(form);
+      if (stage === 3) showFin();
     };
   })();
   </script>
