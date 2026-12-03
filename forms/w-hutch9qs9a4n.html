@@ -532,12 +532,15 @@
     var FRAME_CSS = 'body{background:#fff!important;zoom:.84}main{width:auto!important;margin:4px 10px!important}.card{border:0!important;box-shadow:none!important;padding:4px!important}' +
       '.eyebrow,.lead,.row,.hint,.note,button,#toast,.cap-drop,.cap-file,.pf-btn,.cnt{display:none!important}h1{font-size:1.05rem!important}.qb{margin-top:10px!important;padding:10px 12px!important}' +
       'input,textarea,select,.cap,.pfold{pointer-events:none}textarea{resize:none;overflow:hidden;min-height:0}select{-webkit-appearance:none;appearance:none}.tb{min-width:0}';
+    function relabel(d) {
+      Array.prototype.forEach.call(d.querySelectorAll('.cap-st, .pf-st'), function (el) { if (el.textContent.indexOf('이 기기에서 올렸어요') >= 0) el.textContent = el.textContent.replace('이 기기에서 올렸어요', '제출됨'); });
+    }
     function lock(fr, s) {
       var d, w; try { d = fr.contentDocument; w = fr.contentWindow; } catch (e) { return; }
       var inp = d && d.getElementById('studentNo'); if (!inp) return;
       var st = d.createElement('style'); st.textContent = FRAME_CSS; d.head.appendChild(st);
       d.addEventListener('submit', function (e) { e.preventDefault(); e.stopImmediatePropagation(); }, true);
-      inp.value = s; inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+      inp.value = s; inp.dispatchEvent(new w.Event('input', { bubbles: true })); relabel(d);
       Array.prototype.forEach.call(d.querySelectorAll('input,textarea,select,button'), function (el) {
         if (el.type === 'hidden') return;
         if (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && (!el.type || el.type === 'text'))) el.readOnly = true; else el.disabled = true;
@@ -666,7 +669,7 @@
       var from = applySheet(d, fr.dataset.form, s);
       if (from && !asking && !busy) stepMsg.textContent = '수업 시간에 제출한 내 답을 불러왔어요. 확인하고, 고칠 것이 있으면 고쳐요.';
       var c = d.getElementById('className'), n = d.getElementById('name');
-      c.value = clsEl.value; fire(w, c, 'change'); inp.value = s; fire(w, inp, 'input'); n.value = nameEl.value; fire(w, n, 'input');
+      c.value = clsEl.value; fire(w, c, 'change'); inp.value = s; fire(w, inp, 'input'); n.value = nameEl.value; fire(w, n, 'input'); relabel(d);
       Array.prototype.forEach.call([c, inp, n], function (el) { el.tabIndex = -1; });
     }
     function showEdit(n) {
@@ -695,6 +698,9 @@
     function finish() {
       var n = stage, s = sid(), o = panes[n - 1], fr = o.el.querySelector('iframe'), d = null, f = null;
       try { d = fr && fr.contentDocument; f = d && d.getElementById('f'); } catch (e) {}
+      if (d && (d.querySelector('.pf-btn.busy') || Array.prototype.some.call(d.querySelectorAll('.cap-st, .pf-st'), function (x) { return x.textContent.indexOf('올리는 중') >= 0; }))) {
+        ask(false); stepMsg.textContent = '사진 · 캡처를 올리는 중이에요. 다 올라간 뒤에 다시 눌러요.'; return;
+      }
       var done = false, end = function () { if (done) return; done = true; busy = false; stepBtn.disabled = false; setFlow(s, 's' + n); go(); };
       if (n === 2) fullOn();            // 전체 화면은 누른 바로 그때만 켤 수 있다
       if (!f || !filled(d)) { end(); return; }
