@@ -825,12 +825,29 @@
     var fin = mk('div'); fin.id = 'fin';
     fin.innerHTML = '<div class="fc"><h1 id="finH"></h1><p id="finP"></p><button type="button" id="finClose">닫기</button><button type="button" id="finBack" class="sub">돌아가서 더 고치기</button></div>';
     document.body.appendChild(fin);
-    function showFin() {
-      document.getElementById('finH').textContent = '활동지 ②를 제출했어요';
-      document.getElementById('finP').textContent = new Date().toLocaleTimeString('ko-KR') + '에 제출됐어요. 다 끝났으면 「닫기」를 눌러요.';
-      fin.className = 'on';
+    // 「제출했어요」와 「닫기」는 서버 응답이 온 뒤에만 보인다 — 보내는 중에 탭이 닫히면 제출이 사라진다
+    var finWait = false, finT = null, sinkEl = document.querySelector('iframe[name=sink]');
+    function finSet(h, p, close, back) {
+      document.getElementById('finH').textContent = h; document.getElementById('finP').textContent = p;
+      document.getElementById('finClose').hidden = !close;
+      var b = document.getElementById('finBack'); b.hidden = !back; if (back) b.textContent = back;
     }
-    document.getElementById('finBack').addEventListener('click', function () { fin.className = ''; });
+    function finOk() {
+      if (!finWait) return; finWait = false; clearTimeout(finT);
+      finSet('활동지 ②를 제출했어요', new Date().toLocaleTimeString('ko-KR') + '에 제출됐어요. 다 끝났으면 「닫기」를 눌러요.', true, '돌아가서 더 고치기');
+    }
+    function showFin() {
+      finWait = true; clearTimeout(finT);
+      finSet('활동지 ②를 제출하는 중이에요…', '이 탭을 닫지 말고 잠깐 기다려요.', false, '');
+      fin.className = 'on';
+      if (!sinkEl) { finT = setTimeout(finOk, 5000); return; }
+      finT = setTimeout(function () {
+        if (!finWait) return; finWait = false;
+        finSet('제출이 확인되지 않았어요', '쓴 글은 그대로 있어요. 인터넷 연결을 확인하고, 돌아가서 「제출」을 다시 눌러요.', false, '돌아가서 다시 제출');
+      }, 20000);
+    }
+    if (sinkEl) sinkEl.addEventListener('load', finOk);
+    document.getElementById('finBack').addEventListener('click', function () { finWait = false; clearTimeout(finT); fin.className = ''; });
     document.getElementById('finClose').addEventListener('click', function () {
       closed = true; since = null; fsg.className = ''; wrap.inert = true;
       if (document.fullscreenElement && document.exitFullscreen) { try { var p = document.exitFullscreen(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
@@ -844,8 +861,8 @@
       var s = summary(), ua = document.getElementById('userAgent'), a3 = document.getElementById('answer3');
       if (ua) ua.value = ua.value + ' | ' + s;
       if (a3) a3.value = a3.value + '\n\n■ [자동 기록] 이 창을 벗어난 횟수 · 시간\n' + s;
-      send.call(form);
       if (stage === 3) showFin();
+      send.call(form);
     };
   })();
   </script>
