@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>선생님 확인</title>
+<style>
+ body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f7fb;color:#172033;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6}
+ .c{width:min(600px,calc(100% - 32px));background:#fff;border:1px solid #d9e0ec;border-radius:24px;box-shadow:0 20px 60px rgba(31,41,55,.12);padding:28px}
+ h1{margin:0 0 10px;font-size:1.4rem} label{display:block;margin:12px 0 4px;font-weight:700}
+ input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #d9e0ec;border-radius:10px;font:inherit}
+ button{margin-top:12px;width:100%;padding:11px;border:0;border-radius:12px;background:#2563eb;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+ button.sub{background:#eef2f8;color:#172033} pre{white-space:pre-wrap;background:#f8fbff;border:1px solid #d9e0ec;border-radius:12px;padding:12px;font-size:.9rem} .ok{color:#1f7a4d;font-weight:700} .bad{color:#b42318;font-weight:700}
+</style></head><body><div class="c">
+<h1>단계 되돌리기 (선생님용)</h1>
+<p>이 노트북에서 그 학생의 단계를 되돌리고, 시트에 없어서 빠진 칸을 노트북에 적어 두었던 내용으로 되살려요.</p>
+<label for="no">학번</label><input id="no" inputmode="numeric" maxlength="5" autocomplete="off">
+<label for="code">선생님 코드</label><input id="code" type="password" autocomplete="off" inputmode="numeric">
+<button type="button" id="look" class="sub">상태 보기</button>
+<pre id="st">학번과 코드를 넣고 「상태 보기」를 눌러요.</pre>
+<button type="button" id="b2">①-2부터 다시 (2단계) + 빈 칸 되살리기</button>
+<button type="button" id="b1">①-1부터 다시 (1단계) + 빈 칸 되살리기</button>
+<p id="msg"></p>
+</div><script>
+(function(){
+ var CODE = {"salt": "j3rNtBTpK+HTvH6Bld6mMg==", "hash": "MueWi4x2//FUoWDws00dJ2YyZOKq3cnoI7fFKc/KQ3U=", "iter": 200000};
+ var F = [['ai-271-project-1','①-1'],['ai-272-project-1-2','①-2']];
+ var $ = function(i){return document.getElementById(i);};
+ function b64(s){var b=atob(s),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
+ function check(){
+  var v=$('code').value.trim(); if(!v) return Promise.resolve(false);
+  return crypto.subtle.importKey('raw',new TextEncoder().encode(v),'PBKDF2',false,['deriveBits']).then(function(k){
+   return crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b64(CODE.salt),iterations:CODE.iter},k,256);
+  }).then(function(bits){var a=new Uint8Array(bits),w=b64(CODE.hash),ok=a.length===w.length;for(var i=0;ok&&i<a.length;i++)if(a[i]!==w[i])ok=false;return ok;}).catch(function(){return false;});
+ }
+ function arr(k){try{var v=JSON.parse(localStorage.getItem(k)||'null');return Array.isArray(v)?v:null;}catch(e){return null;}}
+ function cnt(a){return a?a.filter(function(x){return typeof x==='string'&&x.trim();}).length:0;}
+ function sid(){var s=$('no').value.trim();return /^\d{5}$/.test(s)?s:null;}
+ function state(s){
+  var fl=localStorage.getItem('ai2-flow-'+s), out=['학번 '+s, '단계 기록: '+(fl||'없음 (1단계)')];
+  F.forEach(function(f){var cur=arr('ai2-'+f[0]+'-'+s),bak=arr('ai2-backup-'+f[0]+'-'+s),add=0;
+   if(cur&&bak)for(var i=0;i<cur.length;i++)if((cur[i]==null||cur[i]==='')&&typeof bak[i]==='string'&&bak[i].trim())add++;
+   out.push('활동지 '+f[1]+': 지금 채워진 칸 '+cnt(cur)+'개 · 노트북에 적어 두었던 칸 '+(bak?cnt(bak)+'개':'기록 없음')+' · 되살릴 수 있는 빈 칸 '+add+'개');});
+  return out.join('\n');
+ }
+ function fill(s){var n=0;F.forEach(function(f){var k='ai2-'+f[0]+'-'+s,cur=arr(k),bak=arr('ai2-backup-'+f[0]+'-'+s);if(!cur||!bak)return;
+   for(var i=0;i<cur.length;i++)if((cur[i]==null||cur[i]==='')&&typeof bak[i]==='string'&&bak[i].trim()){cur[i]=bak[i];n++;}
+   localStorage.setItem(k,JSON.stringify(cur));});return n;}
+ function run(act){var s=sid();$('msg').className='';if(!s){$('msg').textContent='학번 다섯 자리를 써요.';$('msg').className='bad';return;}
+  check().then(function(ok){if(!ok){$('msg').textContent='코드가 맞지 않아요.';$('msg').className='bad';return;}
+   if(act==='look'){$('st').textContent=state(s);$('msg').textContent='';return;}
+   var n=fill(s);
+   if(act==='b2')localStorage.setItem('ai2-flow-'+s,JSON.stringify({s1:new Date().toISOString(),back:new Date().toISOString()}));
+   else localStorage.removeItem('ai2-flow-'+s);
+   $('st').textContent=state(s);$('msg').textContent='됐어요. 빈 칸 '+n+'개를 되살렸어요. 이 탭을 닫고 활동지 링크를 다시 열어 반 · 학번 · 이름부터 넣어요.';$('msg').className='ok';});}
+ $('look').addEventListener('click',function(){run('look');});$('b2').addEventListener('click',function(){run('b2');});$('b1').addEventListener('click',function(){run('b1');});
+})();
+</script></body></html>
