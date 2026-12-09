@@ -446,7 +446,7 @@
     try { embedded = window.parent !== window && window.parent.location.origin === location.origin; } catch (e) {}
     if (embedded) { gate.remove(); return; }
 
-    var OPEN = {"인공지능C": [], "인공지능F": [["2026-12-07T07:00:00+09:00", "2026-12-31T23:59:00+09:00"]], "인공지능G": []};      // 반마다 열리는 시간 [[시작, 끝], …] — 한국 시각
+    var OPEN = {"인공지능C": [], "인공지능F": [], "인공지능G": []};      // 반마다 열리는 시간 [[시작, 끝], …] — 한국 시각
     var CODE = {"salt": "j3rNtBTpK+HTvH6Bld6mMg==", "hash": "MueWi4x2//FUoWDws00dJ2YyZOKq3cnoI7fFKc/KQ3U=", "iter": 200000};      // 선생님 코드 확인값 (코드 자체는 여기 없음)
     var FREE = Date.parse("") || 0;   // 이 시각 전에는 선생님 코드를 학교 시간 밖에서도 받는다 (교사 사전 점검용)
     var UNLOCK_MIN = 60, UKEY = 'ai2-gate-unlock';
